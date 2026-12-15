@@ -1344,9 +1344,8 @@ public class Textifier extends Printer {
     for (int i = 0; i < bsmArgs.length; i++) {
       bsmArgs[i] = condy.getBootstrapMethodArgument(i);
     }
-    // Potential recursion with ConstantDynamic arguments is OK because ClassReader rejects
-    // classes with too many nested ConstantDynamic, and because we also restrict the length of the
-    // textual representation.
+    // Recursion OK: ClassReader rejects classes with too many nested ConstantDynamic.
+    // We also restrict the length of the textual representation.
     if (!appendBoostrapMethodArgs(bsmArgs, condyIndent + tab, stopLength)) {
       return false;
     }

@@ -154,8 +154,7 @@ public final class ConstantDynamic {
     return name.equals(constantDynamic.name)
         && descriptor.equals(constantDynamic.descriptor)
         && bootstrapMethod.equals(constantDynamic.bootstrapMethod)
-        // Potential recursion with ConstantDynamic arguments is OK because ClassReader rejects
-        // classes with too many nested ConstantDynamic.
+        // Recursion OK: ClassReader rejects classes with too many nested ConstantDynamic.
         && Arrays.equals(bootstrapMethodArguments, constantDynamic.bootstrapMethodArguments);
   }
 
@@ -164,8 +163,7 @@ public final class ConstantDynamic {
     return name.hashCode()
         ^ Integer.rotateLeft(descriptor.hashCode(), 8)
         ^ Integer.rotateLeft(bootstrapMethod.hashCode(), 16)
-        // Potential recursion with ConstantDynamic arguments is OK because ClassReader rejects
-        // classes with too many nested ConstantDynamic.
+        // Recursion OK: ClassReader rejects classes with too many nested ConstantDynamic.
         ^ Integer.rotateLeft(Arrays.hashCode(bootstrapMethodArguments), 24);
   }
 
@@ -188,6 +186,7 @@ public final class ConstantDynamic {
    * @return whether the full string representation fits in 16384 characters.
    */
   private boolean toString(final StringBuilder stringBuilder) {
+    // The string representation of nested ConstantDynamic values can be quite large.
     if (stringBuilder.length() >= 16384) {
       return false;
     }
@@ -196,17 +195,17 @@ public final class ConstantDynamic {
         .append(" : ")
         .append(descriptor)
         .append(' ')
+        // Recursion OK: false positive (Handle does not contain ConstantDynamic values).
         .append(bootstrapMethod)
         .append(' ');
     for (Object argument : bootstrapMethodArguments) {
       if (argument instanceof ConstantDynamic) {
-        // Recursion is OK because ClassReader rejects classes with too many nested ConstantDynamic.
-        // Still, even with these limits, the string representation can be large and it is better to
-        // limit it too.
+        // Recursion OK: ClassReader rejects classes with too many nested ConstantDynamic.
         if (!((ConstantDynamic) argument).toString(stringBuilder)) {
           return false;
         }
       } else {
+        // Recursion OK: false positive ('argument' cannot be a ConstantDynamic here).
         stringBuilder.append(argument);
       }
     }
@@ -230,7 +229,7 @@ public final class ConstantDynamic {
     }
     for (Object o : bootstrapMethodArguments) {
       if (o instanceof ConstantDynamic) {
-        // Recursion is OK because it is restricted by 'size'.
+        // Recursion OK: restricted by 'size'.
         size = ((ConstantDynamic) o).subtractTreeSize(size);
         if (size <= 0) {
           return 0;

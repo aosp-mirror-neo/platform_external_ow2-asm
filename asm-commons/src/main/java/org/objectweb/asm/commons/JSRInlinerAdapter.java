@@ -661,6 +661,7 @@ public class JSRInlinerAdapter extends MethodNode implements Opcodes {
     LabelNode getClonedLabelForJumpInsn(final LabelNode labelNode) {
       // findOwner should never return null, because owner is null only if an instruction cannot be
       // reached from this subroutine.
+      // Recursion OK: false positive (cloneLabels in a HashMap, not an Instantiation).
       return findOwner(instructions.indexOf(labelNode)).clonedLabels.get(labelNode);
     }
 

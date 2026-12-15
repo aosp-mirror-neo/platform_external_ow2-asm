@@ -1254,12 +1254,11 @@ public class CheckMethodAdapter extends MethodVisitor {
       ConstantDynamic constantDynamic = (ConstantDynamic) value;
       checkMethodIdentifier(this.version, constantDynamic.getName(), "constant dynamic name");
       checkDescriptor(this.version, constantDynamic.getDescriptor(), false);
-      // This recursive call cannot make any further ones (constant is a Handle).
+      // Recursion OK: further recursive calls impossible (constant is a Handle).
       checkLdcConstant(constantDynamic.getBootstrapMethod());
       int bootstrapMethodArgumentCount = constantDynamic.getBootstrapMethodArgumentCount();
       for (int i = 0; i < bootstrapMethodArgumentCount; ++i) {
-        // Potential recursion with ConstantDynamic arguments is OK because ClassReader rejects
-        // classes with too many nested ConstantDynamic.
+        // Recursion OK: ClassReader rejects classes with too many nested ConstantDynamic.
         checkLdcConstant(constantDynamic.getBootstrapMethodArgument(i));
       }
     } else {
@@ -1441,7 +1440,7 @@ public class CheckMethodAdapter extends MethodVisitor {
           ++pos;
         }
         if (pos < descriptor.length()) {
-          // This recursive call cannot make any further ones (element type is not an array type).
+          // Recursion OK:  further recursive calls impossible (element type is not an array type).
           return checkDescriptor(version, descriptor, pos, false);
         } else {
           throw new IllegalArgumentException(INVALID_DESCRIPTOR + descriptor);

@@ -119,6 +119,9 @@ public class CheckClassAdapter extends ClassVisitor {
 
   private static final String ERROR_AT = ": error at index ";
 
+  /** Maximum recursion level for {@link #checkReferenceTypeSignature}. */
+  private static final int MAX_DEPTH = 256;
+
   /** Whether the bytecode must be checked with a BasicVerifier. */
   private boolean checkDataFlow;
 
@@ -637,9 +640,9 @@ public class CheckClassAdapter extends ClassVisitor {
     if (getChar(signature, 0) == '<') {
       pos = checkTypeParameters(signature, pos);
     }
-    pos = checkClassTypeSignature(signature, pos);
+    pos = checkClassTypeSignature(signature, pos, MAX_DEPTH);
     while (getChar(signature, pos) == 'L') {
-      pos = checkClassTypeSignature(signature, pos);
+      pos = checkClassTypeSignature(signature, pos, MAX_DEPTH);
     }
     if (pos != signature.length()) {
       throw new IllegalArgumentException(signature + ERROR_AT + pos);
@@ -667,18 +670,18 @@ public class CheckClassAdapter extends ClassVisitor {
     }
     pos = checkChar('(', signature, pos);
     while ("ZCBSIFJDL[T".indexOf(getChar(signature, pos)) != -1) {
-      pos = checkJavaTypeSignature(signature, pos);
+      pos = checkJavaTypeSignature(signature, pos, MAX_DEPTH);
     }
     pos = checkChar(')', signature, pos);
     if (getChar(signature, pos) == 'V') {
       ++pos;
     } else {
-      pos = checkJavaTypeSignature(signature, pos);
+      pos = checkJavaTypeSignature(signature, pos, MAX_DEPTH);
     }
     while (getChar(signature, pos) == '^') {
       ++pos;
       if (getChar(signature, pos) == 'L') {
-        pos = checkClassTypeSignature(signature, pos);
+        pos = checkClassTypeSignature(signature, pos, MAX_DEPTH);
       } else {
         pos = checkTypeVariableSignature(signature, pos);
       }
@@ -697,7 +700,7 @@ public class CheckClassAdapter extends ClassVisitor {
     // From https://docs.oracle.com/javase/specs/jvms/se9/html/jvms-4.html#jvms-4.7.9.1:
     // FieldSignature:
     //   ReferenceTypeSignature
-    int pos = checkReferenceTypeSignature(signature, 0);
+    int pos = checkReferenceTypeSignature(signature, 0, MAX_DEPTH);
     if (pos != signature.length()) {
       throw new IllegalArgumentException(signature + ERROR_AT + pos);
     }
@@ -742,10 +745,10 @@ public class CheckClassAdapter extends ClassVisitor {
     pos = checkSignatureIdentifier(signature, pos);
     pos = checkChar(':', signature, pos);
     if ("L[T".indexOf(getChar(signature, pos)) != -1) {
-      pos = checkReferenceTypeSignature(signature, pos);
+      pos = checkReferenceTypeSignature(signature, pos, MAX_DEPTH);
     }
     while (getChar(signature, pos) == ':') {
-      pos = checkReferenceTypeSignature(signature, pos + 1);
+      pos = checkReferenceTypeSignature(signature, pos + 1, MAX_DEPTH);
     }
     return pos;
   }
@@ -755,9 +758,11 @@ public class CheckClassAdapter extends ClassVisitor {
    *
    * @param signature a string containing the signature that must be checked.
    * @param pos index of first character to be checked.
+   * @param depthLimit the maximum allowed depth for further recursive calls.
    * @return the index of the first character after the checked part.
    */
-  private static int checkReferenceTypeSignature(final String signature, final int pos) {
+  private static int checkReferenceTypeSignature(
+      final String signature, final int pos, final int depthLimit) {
     // From https://docs.oracle.com/javase/specs/jvms/se9/html/jvms-4.html#jvms-4.7.9.1:
     // ReferenceTypeSignature:
     //   ClassTypeSignature
@@ -765,11 +770,16 @@ public class CheckClassAdapter extends ClassVisitor {
     //   ArrayTypeSignature
     // ArrayTypeSignature:
     //   [ JavaTypeSignature
+    if (depthLimit == 0) {
+      throw new LimitExceededException("Too many nested type arguments");
+    }
     switch (getChar(signature, pos)) {
       case 'L':
-        return checkClassTypeSignature(signature, pos);
+        // Recursion OK: limited by 'depthLimit'.
+        return checkClassTypeSignature(signature, pos, depthLimit - 1);
       case '[':
-        return checkJavaTypeSignature(signature, pos + 1);
+        // Recursion OK: limited by 'depthLimit'.
+        return checkJavaTypeSignature(signature, pos + 1, depthLimit - 1);
       default:
         return checkTypeVariableSignature(signature, pos);
     }
@@ -780,9 +790,11 @@ public class CheckClassAdapter extends ClassVisitor {
    *
    * @param signature a string containing the signature that must be checked.
    * @param startPos index of first character to be checked.
+   * @param depthLimit the maximum allowed depth for further recursive calls.
    * @return the index of the first character after the checked part.
    */
-  private static int checkClassTypeSignature(final String signature, final int startPos) {
+  private static int checkClassTypeSignature(
+      final String signature, final int startPos, final int depthLimit) {
     // From https://docs.oracle.com/javase/specs/jvms/se9/html/jvms-4.html#jvms-4.7.9.1:
     // ClassTypeSignature:
     //   L [PackageSpecifier] SimpleClassTypeSignature ClassTypeSignatureSuffix* ;
@@ -799,12 +811,12 @@ public class CheckClassAdapter extends ClassVisitor {
       pos = checkSignatureIdentifier(signature, pos + 1);
     }
     if (getChar(signature, pos) == '<') {
-      pos = checkTypeArguments(signature, pos);
+      pos = checkTypeArguments(signature, pos, depthLimit);
     }
     while (getChar(signature, pos) == '.') {
       pos = checkSignatureIdentifier(signature, pos + 1);
       if (getChar(signature, pos) == '<') {
-        pos = checkTypeArguments(signature, pos);
+        pos = checkTypeArguments(signature, pos, depthLimit);
       }
     }
     return checkChar(';', signature, pos);
@@ -815,17 +827,19 @@ public class CheckClassAdapter extends ClassVisitor {
    *
    * @param signature a string containing the signature that must be checked.
    * @param startPos index of first character to be checked.
+   * @param depthLimit the maximum allowed depth for further recursive calls.
    * @return the index of the first character after the checked part.
    */
-  private static int checkTypeArguments(final String signature, final int startPos) {
+  private static int checkTypeArguments(
+      final String signature, final int startPos, final int depthLimit) {
     // From https://docs.oracle.com/javase/specs/jvms/se9/html/jvms-4.html#jvms-4.7.9.1:
     // TypeArguments:
     //   < TypeArgument TypeArgument* >
     int pos = startPos;
     pos = checkChar('<', signature, pos);
-    pos = checkTypeArgument(signature, pos);
+    pos = checkTypeArgument(signature, pos, depthLimit);
     while (getChar(signature, pos) != '>') {
-      pos = checkTypeArgument(signature, pos);
+      pos = checkTypeArgument(signature, pos, depthLimit);
     }
     return pos + 1;
   }
@@ -835,9 +849,11 @@ public class CheckClassAdapter extends ClassVisitor {
    *
    * @param signature a string containing the signature that must be checked.
    * @param startPos index of first character to be checked.
+   * @param depthLimit the maximum allowed depth for further recursive calls.
    * @return the index of the first character after the checked part.
    */
-  private static int checkTypeArgument(final String signature, final int startPos) {
+  private static int checkTypeArgument(
+      final String signature, final int startPos, final int depthLimit) {
     // From https://docs.oracle.com/javase/specs/jvms/se9/html/jvms-4.html#jvms-4.7.9.1:
     // TypeArgument:
     //   [WildcardIndicator] ReferenceTypeSignature
@@ -852,7 +868,7 @@ public class CheckClassAdapter extends ClassVisitor {
     } else if (c == '+' || c == '-') {
       pos++;
     }
-    return checkReferenceTypeSignature(signature, pos);
+    return checkReferenceTypeSignature(signature, pos, depthLimit);
   }
 
   /**
@@ -877,9 +893,11 @@ public class CheckClassAdapter extends ClassVisitor {
    *
    * @param signature a string containing the signature that must be checked.
    * @param startPos index of first character to be checked.
+   * @param depthLimit the maximum allowed depth for further recursive calls.
    * @return the index of the first character after the checked part.
    */
-  private static int checkJavaTypeSignature(final String signature, final int startPos) {
+  private static int checkJavaTypeSignature(
+      final String signature, final int startPos, final int depthLimit) {
     // From https://docs.oracle.com/javase/specs/jvms/se9/html/jvms-4.html#jvms-4.7.9.1:
     // JavaTypeSignature:
     //   ReferenceTypeSignature
@@ -899,7 +917,7 @@ public class CheckClassAdapter extends ClassVisitor {
       case 'Z':
         return pos + 1;
       default:
-        return checkReferenceTypeSignature(signature, pos);
+        return checkReferenceTypeSignature(signature, pos, depthLimit);
     }
   }
 

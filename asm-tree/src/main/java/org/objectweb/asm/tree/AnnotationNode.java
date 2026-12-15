@@ -212,13 +212,14 @@ public class AnnotationNode extends AnnotationVisitor {
         annotationVisitor.visitEnum(name, typeValue[0], typeValue[1]);
       } else if (value instanceof AnnotationNode) {
         AnnotationNode annotationValue = (AnnotationNode) value;
+        // Recursion OK: ClassReader rejects classes with too many nested annotations.
         annotationValue.accept(annotationVisitor.visitAnnotation(name, annotationValue.desc));
       } else if (value instanceof List) {
         AnnotationVisitor arrayAnnotationVisitor = annotationVisitor.visitArray(name);
         if (arrayAnnotationVisitor != null) {
           List<?> arrayValue = (List<?>) value;
           for (int i = 0, n = arrayValue.size(); i < n; ++i) {
-            // Recursion is OK because ClassReader rejects classes with too many nested annotations.
+            // Recursion OK: ClassReader rejects classes with too many nested annotations.
             accept(arrayAnnotationVisitor, null, arrayValue.get(i));
           }
           arrayAnnotationVisitor.visitEnd();
