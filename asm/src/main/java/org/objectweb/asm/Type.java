@@ -467,7 +467,7 @@ public final class Type {
       case DOUBLE:
         return "double";
       case ARRAY:
-        // This recursive call cannot make any further ones (element type is not an array type).
+        // Recursion OK: further recursive calls impossible (element type is not an array type).
         StringBuilder stringBuilder = new StringBuilder(getElementType().getClassName());
         for (int i = getDimensions(); i > 0; --i) {
           stringBuilder.append("[]");

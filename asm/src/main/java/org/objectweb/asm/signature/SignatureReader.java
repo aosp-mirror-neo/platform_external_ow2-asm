@@ -247,6 +247,7 @@ public class SignatureReader {
                   case '+':
                   case '-':
                     // Extends or Super TypeArgument. Use offset + 1 to skip the '+' or '-'.
+                    // Recursion OK: limited by 'depthLimit'.
                     offset =
                         parseType(
                             signature,
@@ -256,6 +257,7 @@ public class SignatureReader {
                     break;
                   default:
                     // Instanceof TypeArgument. The '=' is implicit.
+                    // Recursion OK: limited by 'depthLimit'.
                     offset =
                         parseType(
                             signature, offset, visitor.visitTypeArgument('='), depthLimit - 1);

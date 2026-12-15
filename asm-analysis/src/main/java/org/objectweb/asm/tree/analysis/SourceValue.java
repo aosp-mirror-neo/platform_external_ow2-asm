@@ -117,6 +117,7 @@ public class SourceValue implements Value {
 
   @Override
   public int hashCode() {
+    // Recursion OK: false positive ('insns' cannot contain a SourceValue).
     return insns.hashCode();
   }
 }

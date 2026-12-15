@@ -776,10 +776,12 @@ public class Frame<V extends Value> {
   public String toString() {
     StringBuilder stringBuilder = new StringBuilder();
     for (int i = 0; i < getLocals(); ++i) {
+      // Recursion OK: false positive (locals can't be Frame objects).
       stringBuilder.append(getLocal(i));
     }
     stringBuilder.append(' ');
     for (int i = 0; i < getStackSize(); ++i) {
+      // Recursion OK: false positive (stack values can't be Frame objects).
       stringBuilder.append(getStack(i).toString());
     }
     return stringBuilder.toString();

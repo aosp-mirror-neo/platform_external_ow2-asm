@@ -3035,12 +3035,14 @@ public class ClassReader {
       // Parse the element_value_pairs array.
       while (numElementValuePairs-- > 0) {
         String elementName = readUTF8(currentOffset, charBuffer);
+        // Recursion OK: limited by 'depth'.
         currentOffset =
             readElementValue(annotationVisitor, currentOffset + 2, elementName, charBuffer, depth);
       }
     } else {
       // Parse the array_value array.
       while (numElementValuePairs-- > 0) {
+        // Recursion OK: limited by 'depth'.
         currentOffset =
             readElementValue(
                 annotationVisitor, currentOffset, /* elementName= */ null, charBuffer, depth);
@@ -3880,6 +3882,7 @@ public class ClassReader {
       int argumentCpIndex = readUnsignedShort(bootstrapMethodOffset);
       bootstrapMethodArguments[i] =
           isConstantDynamic(argumentCpIndex)
+              // Recursion OK: limited by 'depthLimit'.
               ? readConstantDynamic(argumentCpIndex, charBuffer, depthLimit - 1)
               : readConst(argumentCpIndex, charBuffer);
       bootstrapMethodOffset += 2;
@@ -3941,6 +3944,7 @@ public class ClassReader {
             classFileBuffer[referenceCpInfoOffset - 1] == Symbol.CONSTANT_INTERFACE_METHODREF_TAG;
         return new Handle(referenceKind, owner, name, descriptor, isInterface);
       case Symbol.CONSTANT_DYNAMIC_TAG:
+        // Recursion OK: limited by 'depthLimit'.
         ConstantDynamic result =
             readConstantDynamic(constantPoolEntryIndex, charBuffer, /* depthLimit= */ 127);
         if (result.subtractTreeSize(4096) <= 0) {

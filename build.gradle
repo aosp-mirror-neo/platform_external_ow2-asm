@@ -179,6 +179,16 @@ project(':tools:retrofitter') {
   sourceSets.main.java.srcDirs += project(':asm').sourceSets.main.java.srcDirs
 }
 
+project(':tools:recursionchecker') {
+  description = "Check comments on recursive calls based on ${rootProject.description}"
+  java {
+    sourceCompatibility = '11'
+    targetCompatibility = '11'
+  }
+  // TODO: this compiles asm twice (here and in :asm).
+  sourceSets.main.java.srcDirs += project(':asm').sourceSets.main.java.srcDirs
+}
+
 // -----------------------------------------------------------------------------
 // Project tasks creation and configuration
 // -----------------------------------------------------------------------------
@@ -256,7 +266,7 @@ configure(subprojects.findAll{it.provides}) {
     def path = project(':tools:retrofitter').sourceSets.main.runtimeClasspath
     compileJava.dependsOn ':tools:retrofitter:classes'
     compileJava.doLast {
-      def loader = new URLClassLoader(path.collect {f -> f.toURL()} as URL[])
+      def loader = new URLClassLoader(path.collect { it.toURL()} as URL[])
       def retrofitter =
           loader.loadClass('org.objectweb.asm.tools.Retrofitter').newInstance()
       def classes = sourceSets.main.output.classesDirs.singleFile.toPath()
@@ -264,6 +274,30 @@ configure(subprojects.findAll{it.provides}) {
       retrofitter.retrofit(classes, "${version}")
       retrofitter.verify(classes, "${version}", provides, requires)
     }
+  }
+
+  // Check recursive call comments using the recursion checker tool.
+  if (name != 'asm-test') {
+    def path =
+        project(':tools:recursionchecker').sourceSets.main.runtimeClasspath
+    path += sourceSets.main.compileClasspath
+    task checkRecursion(dependsOn: ['jar', ':tools:recursionchecker:classes']) {
+      inputs.files(sourceSets.main.java, jar.archiveFile)
+      outputs.file("${buildDir}/recursion-check.txt")
+      doLast {
+        def loader = new URLClassLoader(path.collect { it.toURL() } as URL[])
+        def checkerClassName = 'org.objectweb.asm.tools.RecursionChecker'
+        def checker = loader.loadClass(checkerClassName).newInstance()
+        def primaryJar = jar.archiveFile.get().asFile
+        def sourceDir = sourceSets.main.java.srcDirs.find()?.absolutePath
+        outputs.getFiles()[0].withPrintWriter { printWriter -> 
+          if (!checker.checkRecursion(primaryJar, sourceDir, printWriter)) {
+            throw new GradleException("Results in ${outputs.getFiles()[0]}")
+          }
+        }
+      }
+    }
+    check.dependsOn checkRecursion
   }
 
   // Create one backward compatibility checking task for each 'sigtest-*' file
@@ -283,7 +317,9 @@ configure(subprojects.findAll{it.provides}) {
           outputs.getFiles()[0].withPrintWriter { printWriter -> 
             sigtest.run(args as String[], printWriter, null)
           }
-          if (!sigtest.isPassed()) throw new GradleException()
+          if (!sigtest.isPassed()) {
+            throw new GradleException("Results in ${outputs.getFiles()[0]}")
+          }
         }
       }
       check.dependsOn f.name

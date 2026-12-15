@@ -121,7 +121,7 @@ public abstract class Remapper {
         for (int i = 0; i < type.getDimensions(); ++i) {
           remappedDescriptor.append('[');
         }
-        // This recursive call cannot make any further ones (element type is not an array type).
+        // Recursion OK: further recursive calls impossible (element type is not an array type).
         remappedDescriptor.append(mapType(type.getElementType()).getDescriptor());
         return Type.getType(remappedDescriptor.toString());
       case Type.OBJECT:
@@ -187,14 +187,14 @@ public abstract class Remapper {
 
     StringBuilder stringBuilder = new StringBuilder("(");
     for (Type argumentType : Type.getArgumentTypes(methodDescriptor)) {
-      // This recursive call cannot make any further ones (argument type is not a method type).
+      // Recursion OK: further recursive calls impossible (argument type is not a method type).
       stringBuilder.append(mapType(argumentType).getDescriptor());
     }
     Type returnType = Type.getReturnType(methodDescriptor);
     if (returnType == Type.VOID_TYPE) {
       stringBuilder.append(")V");
     } else {
-      // This recursive call cannot make any further ones (return type is not a method type).
+      // Recursion OK: further recursive calls impossible (return type is not a method type).
       stringBuilder.append(')').append(mapType(returnType).getDescriptor());
     }
     return stringBuilder.toString();
@@ -237,8 +237,7 @@ public abstract class Remapper {
       Object[] remappedBootstrapMethodArguments = new Object[bootstrapMethodArgumentCount];
       for (int i = 0; i < bootstrapMethodArgumentCount; ++i) {
         bootstrapMethodArguments[i] = constantDynamic.getBootstrapMethodArgument(i);
-        // Potential recursion with ConstantDynamic arguments is OK because ClassReader rejects
-        // classes with too many nested ConstantDynamic.
+        // Recursion OK: ClassReader rejects classes with too many nested ConstantDynamic.
         remappedBootstrapMethodArguments[i] = mapValue(bootstrapMethodArguments[i]);
       }
       if (api == 0) {
@@ -250,7 +249,7 @@ public abstract class Remapper {
       return new ConstantDynamic(
           name,
           mapDesc(descriptor),
-          // This recursive call cannot make any further ones (bootstrapMethod is a Handle).
+          // Recursion OK: further recursive calls impossible (bootstrapMethod is a Handle).
           (Handle) mapValue(bootstrapMethod),
           remappedBootstrapMethodArguments);
     }

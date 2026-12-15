@@ -1690,8 +1690,7 @@ public class ASMifier extends Printer {
           .append(NEW_OBJECT_ARRAY);
       int bootstrapMethodArgumentCount = constantDynamic.getBootstrapMethodArgumentCount();
       for (int i = 0; i < bootstrapMethodArgumentCount; ++i) {
-        // Potential recursion with ConstantDynamic arguments is OK because ClassReader rejects
-        // classes with too many nested ConstantDynamic.
+        // Recursion OK: ClassReader rejects classes with too many nested ConstantDynamic.
         appendConstant(constantDynamic.getBootstrapMethodArgument(i), stringBuilder);
         if (i != bootstrapMethodArgumentCount - 1) {
           stringBuilder.append(", ");
